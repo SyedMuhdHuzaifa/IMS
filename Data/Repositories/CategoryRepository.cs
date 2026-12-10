@@ -9,6 +9,11 @@ namespace Data.Repositories
     {
         public CategoryRepository(AppDbContext context) : base(context) { }
 
+        public override async Task<IReadOnlyList<Category>> GetAllAsync(CancellationToken ct = default)
+        {
+            return await _dbSet.AsNoTracking().ToListAsync(ct);
+        }
+
         public async Task<Category?> GetByNameAsync(string name, CancellationToken ct = default)
         {
             if (string.IsNullOrWhiteSpace(name))
