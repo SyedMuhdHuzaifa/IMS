@@ -14,6 +14,12 @@ Install the .NET 10 SDK and SQL Server. Run `dotnet build IMS.slnx` from the roo
 
 The read-only category listing skips EF Core change tracking. Database migration and demo data seeding run at startup. Use a disposable SQL Server database for local testing because the seed includes demo accounts and inventory records.
 
+## Deployable demo
+
+An authenticated inventory overview links directly to inventory and order workflows. The Compose deployment runs separate ASP.NET Core web and API services with SQL Server and persistent cookie encryption keys. A configured administrator password bootstraps the first account. Sample records can be enabled separately.
+
+See the [project README](../README.md) for launch steps.
+
 ## Verification checklist
 
 Open `/scalar/v1` on the API in Development. Sign in against the local demo database, create a test category and product, and confirm the category count updates. Verify stock changes with a complete local order or transfer workflow.

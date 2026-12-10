@@ -1,0 +1,36 @@
+name: Container smoke test
+on:
+  push:
+    branches: ["main", "new-master", "codex/**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify
+        shell: bash
+        run: |
+          export MSSQL_SA_PASSWORD="Test_Aa1!$(openssl rand -hex 24)"
+          export IMS_JWT_SECRET="$(openssl rand -hex 32)"
+          export IMS_ADMIN_PASSWORD="Test_Aa1!$(openssl rand -hex 24)"
+          export IMS_DEMO_DATA=true
+          docker compose up --build -d
+          url=http://127.0.0.1:8080
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 2 -c cookies "$url/Account/Login" > login.html
+          token=$(sed -n 's/.*name="__RequestVerificationToken" type="hidden" value="\([^"]*\)".*/\1/p' login.html)
+          test -n "$token"
+          curl -fsS -b cookies -c cookies -o /dev/null \
+            --data-urlencode "__RequestVerificationToken=$token" \
+            --data-urlencode 'UserNameOrEmail=admin@ims.com' \
+            --data-urlencode "Password=$IMS_ADMIN_PASSWORD" "$url/Account/Login"
+          curl -fsS -b cookies "$url/" | grep -q 'Inventory overview'
+      - name: Show service status on failure
+        if: failure()
+        shell: bash
+        run: |
+          docker compose ps
+          docker compose logs --no-color --tail=60
