@@ -8,11 +8,11 @@ namespace IMS.Entities
         public string? Description { get; set; }
         public decimal PurchasePrice { get; set; }
         public decimal SellingPrice { get; set; }
+        public int Quantity { get; set; }
         public int ReorderLevel { get; set; }
         public int CategoryId { get; set; }
         public bool IsActive { get; set; }
 
-        // Navigation properties
         public Category? Category { get; set; }
         public ICollection<WarehouseStock> WarehouseStocks { get; set; } = new List<WarehouseStock>();
         public ICollection<StockTransaction> StockTransactions { get; set; } = new List<StockTransaction>();

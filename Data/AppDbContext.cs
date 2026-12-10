@@ -24,6 +24,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<SalesOrder> SalesOrders { get; set; } = null!;
     public DbSet<SalesOrderItem> SalesOrderItems { get; set; } = null!;
 
+    public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder); 
@@ -31,6 +32,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         modelBuilder.Entity<ApplicationUser>(entity =>
         {
             entity.Property(e => e.FullName).HasMaxLength(200);
+
             entity.Property(e => e.PhoneNumber).HasMaxLength(20);
             entity.HasMany(e => e.CreatedPurchaseOrders)
                 .WithOne(po => po.CreatedByUser)
@@ -51,6 +53,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
                 .WithOne(str => str.CreatedByUser)
                 .HasForeignKey(str => str.CreatedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+
             entity.HasMany(e => e.ApprovedStockTransfers)
                 .WithOne(str => str.ApprovedByUser)
                 .HasForeignKey(str => str.ApprovedByUserId)
@@ -79,7 +82,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
             entity.Property(e => e.SKU).IsRequired().HasMaxLength(50);
             entity.HasIndex(e => e.SKU).IsUnique();
             entity.HasIndex(e => e.Name);
-
+            entity.Property(e => e.Quantity).IsRequired();
+            entity.ToTable(t => t.HasCheckConstraint("CK_Product_QuantityNonNegative", "Quantity >= 0"));
             entity.Property(e => e.Description).HasMaxLength(1000);
             entity.Property(e => e.PurchasePrice).HasPrecision(18, 2);
             entity.Property(e => e.SellingPrice).HasPrecision(18, 2);
@@ -274,6 +278,15 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
             entity.ToTable(t => t.HasCheckConstraint(
                 "CK_SalesOrderItem_QtyPositive",
                 "Quantity > 0"));
+        });
+        modelBuilder.Entity<RefreshToken>(entity =>
+        {
+            entity.Property(e => e.Token).IsRequired().HasMaxLength(200);
+            entity.HasIndex(e => e.Token).IsUnique();
+            entity.HasOne(e => e.User)
+                .WithMany(u => u.RefreshTokens)
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
