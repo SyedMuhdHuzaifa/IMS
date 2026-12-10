@@ -9,7 +9,11 @@ namespace Data
 {
     public static class DbInitializer
     {
-        public static async Task SeedAsync(IServiceProvider serviceProvider)
+        public static async Task SeedAsync(
+            IServiceProvider serviceProvider,
+            string? adminPassword,
+            bool seedDemoData,
+            bool allowDevelopmentAccounts)
         {
             using var scope = serviceProvider.CreateScope();
             var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -41,35 +45,69 @@ namespace Data
                     }
                 }
 
-                // 2. Seed Default Users
-                var usersToSeed = new[]
+                const string adminEmail = "admin@ims.com";
+                if (!string.IsNullOrWhiteSpace(adminPassword))
                 {
-                    new { UserName = "admin", Email = "admin@ims.com", FullName = "System Administrator", Role = "Admin", Password = "AdminPassword123!" },
-                    new { UserName = "manager", Email = "manager@ims.com", FullName = "Inventory Operations Manager", Role = "Manager", Password = "ManagerPassword123!" },
-                    new { UserName = "staff", Email = "staff@ims.com", FullName = "Warehouse Associate", Role = "WarehouseStaff", Password = "StaffPassword123!" }
-                };
-
-                foreach (var u in usersToSeed)
-                {
-                    var existingUser = await userManager.FindByEmailAsync(u.Email);
-                    if (existingUser == null)
+                    var admin = await userManager.FindByEmailAsync(adminEmail);
+                    if (admin is null)
                     {
-                        var newUser = new ApplicationUser
+                        admin = new ApplicationUser
                         {
-                            UserName = u.UserName,
-                            Email = u.Email,
-                            FullName = u.FullName,
-                            EmailConfirmed = true,
-                            IsActive = true
+                            UserName = "admin", Email = adminEmail, FullName = "System Administrator",
+                            EmailConfirmed = true, IsActive = true
                         };
-
-                        var createResult = await userManager.CreateAsync(newUser, u.Password);
-                        if (createResult.Succeeded)
+                        var result = await userManager.CreateAsync(admin, adminPassword);
+                        if (!result.Succeeded)
                         {
-                            await userManager.AddToRoleAsync(newUser, u.Role);
-                            logger.LogInformation("Seeded user: {UserName} ({Role})", u.UserName, u.Role);
+                            throw new InvalidOperationException("Bootstrap administrator could not be created: " +
+                                string.Join(", ", result.Errors.Select(error => error.Code)));
+                        }
+
+                        var role = await userManager.AddToRoleAsync(admin, "Admin");
+                        if (!role.Succeeded)
+                        {
+                            await userManager.DeleteAsync(admin);
+                            throw new InvalidOperationException("Bootstrap administrator could not be assigned the Admin role.");
                         }
                     }
+                }
+
+                if (!seedDemoData)
+                    return;
+
+                if (allowDevelopmentAccounts)
+                {
+                    // 2. Seed Default Users
+                    var usersToSeed = new[]
+                    {
+                        new { UserName = "admin", Email = "admin@ims.com", FullName = "System Administrator", Role = "Admin", Password = "AdminPassword123!" },
+                        new { UserName = "manager", Email = "manager@ims.com", FullName = "Inventory Operations Manager", Role = "Manager", Password = "ManagerPassword123!" },
+                        new { UserName = "staff", Email = "staff@ims.com", FullName = "Warehouse Associate", Role = "WarehouseStaff", Password = "StaffPassword123!" }
+                    };
+
+                    foreach (var u in usersToSeed)
+                    {
+                        var existingUser = await userManager.FindByEmailAsync(u.Email);
+                        if (existingUser == null)
+                        {
+                            var newUser = new ApplicationUser
+                            {
+                                UserName = u.UserName,
+                                Email = u.Email,
+                                FullName = u.FullName,
+                                EmailConfirmed = true,
+                                IsActive = true
+                            };
+
+                            var createResult = await userManager.CreateAsync(newUser, u.Password);
+                            if (createResult.Succeeded)
+                            {
+                                await userManager.AddToRoleAsync(newUser, u.Role);
+                                logger.LogInformation("Seeded user: {UserName} ({Role})", u.UserName, u.Role);
+                            }
+                        }
+                    }
+
                 }
 
                 // 3. Seed Warehouses
@@ -256,6 +294,7 @@ namespace Data
             catch (Exception ex)
             {
                 logger.LogError(ex, "An error occurred while seeding the database.");
+                throw;
             }
         }
     }

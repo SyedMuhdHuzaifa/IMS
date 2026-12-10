@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using IMS_WEB.Handlers;
 using IMS_WEB.Services;
 using IMS_WEB.Services.Interface;
@@ -6,6 +7,13 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
+var keyDirectory = builder.Configuration["Hosting:DataProtectionKeys"];
+if (!string.IsNullOrWhiteSpace(keyDirectory))
+{
+    builder.Services.AddDataProtection()
+        .SetApplicationName("IMS")
+        .PersistKeysToFileSystem(new DirectoryInfo(keyDirectory));
+}
 
 // 1. HttpContext Accessor & Handler
 builder.Services.AddHttpContextAccessor();
@@ -85,11 +93,14 @@ var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
+    app.UseExceptionHandler("/error");
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
+if (builder.Configuration.GetValue("Hosting:UseHttpsRedirection", true))
+{
+    app.UseHttpsRedirection();
+}
 app.UseRouting();
 
 app.UseAuthentication();
@@ -99,7 +110,7 @@ app.MapStaticAssets();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Product}/{action=Index}/{id?}")
+    pattern: "{controller=Overview}/{action=Index}/{id?}")
     .WithStaticAssets();
 
 app.Run();

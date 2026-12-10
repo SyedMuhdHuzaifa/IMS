@@ -25,7 +25,7 @@ namespace IMS_WEB.Controllers
         {
             if (User.Identity?.IsAuthenticated == true)
             {
-                return RedirectToAction("Index", "Product");
+                return RedirectToAction("Index", "Overview");
             }
 
             ViewData["ReturnUrl"] = returnUrl;
@@ -90,7 +90,7 @@ namespace IMS_WEB.Controllers
                 return Redirect(returnUrl);
             }
 
-            return RedirectToAction("Index", "Product");
+            return RedirectToAction("Index", "Overview");
         }
 
         [HttpPost]
